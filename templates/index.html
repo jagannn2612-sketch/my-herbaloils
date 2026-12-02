@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>my herbaloils — Pure Cold-Pressed &amp; Ayurvedic Herbal Oils</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Announcement Bar -->
+  <div class="announcement-bar">
+    <span>100% Pure Cold-Pressed Botanicals &bull; Free Shipping on Orders Over $50 &bull; Secure Online Payments</span>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-leaf" aria-hidden="true">&#127807;</span>
+        <span class="brand-name">my herbaloils</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Main Navigation">
+        <a href="#catalog">Shop Oils</a>
+        <a href="#benefits">Why Us</a>
+        <button type="button" class="link-btn" id="openTrackModalBtn">Track Order</button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="search-box">
+          <input type="search" id="searchInput" placeholder="Search rosemary, lavender..." aria-label="Search herbal oils" />
+        </div>
+        <button type="button" class="cart-btn" id="openCartBtn" aria-label="Open shopping cart">
+          <span>Cart</span>
+          <span class="cart-badge" id="cartBadge">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-content">
+        <span class="eyebrow">Small-Batch Botanical Apothecary</span>
+        <h1>Pure Herbal Oils, Cold-Pressed for Everyday Rituals.</h1>
+        <p>
+          Discover therapeutic-grade essential oils, Ayurvedic scalp elixirs, and radiant facial blends
+          crafted without synthetic fragrances, mineral oils, or parabens.
+        </p>
+        <div class="hero-cta">
+          <a href="#catalog" class="btn btn-primary">Explore Collection</a>
+          <button type="button" class="btn btn-outline" id="heroTrackBtn">Track Your Order</button>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img src="https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=900&q=80" alt="Botanical amber glass herbal oil bottles" />
+        <div class="hero-card">
+          <strong>256-Bit SSL</strong>
+          <span>Instant Online Checkout</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust Strip -->
+  <section class="trust-strip" id="benefits">
+    <div class="container trust-grid">
+      <div class="trust-item">
+        <span class="trust-icon">&#127793;</span>
+        <div>
+          <strong>100% Cold-Pressed</strong>
+          <p>Unrefined &amp; steam-distilled</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon">&#128300;</span>
+        <div>
+          <strong>GC/MS Lab Tested</strong>
+          <p>Verified purity in every batch</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon">&#128179;</span>
+        <div>
+          <strong>Secure Online Payment</strong>
+          <p>Cards, UPI, NetBanking &amp; COD</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon">&#128666;</span>
+        <div>
+          <strong>Fast Dispatch</strong>
+          <p>Ships within 24 hours</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Product Catalog -->
+  <main class="catalog-section" id="catalog">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <span class="eyebrow">Apothecary Collection</span>
+          <h2>Shop Pure Herbal Oils</h2>
+        </div>
+        <div class="category-pills" id="categoryPills" role="tablist" aria-label="Product categories">
+          <button class="pill active" data-category="All">All</button>
+          <button class="pill" data-category="Hair Care">Hair Care</button>
+          <button class="pill" data-category="Skin & Face">Skin &amp; Face</button>
+          <button class="pill" data-category="Aromatherapy">Aromatherapy</button>
+          <button class="pill" data-category="Wellness">Wellness</button>
+        </div>
+      </div>
+
+      <div class="product-grid" id="productGrid">
+        <!-- Populated by app.js -->
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="brand">
+          <span class="brand-leaf">&#127807;</span>
+          <span class="brand-name">my herbaloils</span>
+        </div>
+        <p class="footer-note">Pure botanical oils crafted for hair, skin, and holistic wellness.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#catalog">Catalog</a>
+        <a href="#benefits">Why Us</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cart Drawer -->
+  <div class="drawer-backdrop" id="cartBackdrop"></div>
+  <aside class="cart-drawer" id="cartDrawer" aria-label="Shopping Cart">
+    <div class="drawer-header">
+      <h3>Your Cart</h3>
+      <button type="button" class="icon-close" id="closeCartBtn" aria-label="Close cart">&times;</button>
+    </div>
+    <div class="drawer-body" id="cartItemsContainer"></div>
+    <div class="drawer-footer">
+      <div class="summary-row">
+        <span>Subtotal</span>
+        <strong id="cartSubtotal">$0.00</strong>
+      </div>
+      <p class="shipping-hint" id="shippingHint">Add $50.00 more for free shipping</p>
+      <button type="button" class="btn btn-primary btn-full" id="proceedCheckoutBtn" disabled>
+        Proceed to Checkout
+      </button>
+    </div>
+  </aside>
+
+  <!-- Checkout & Online Payment Modal -->
+  <div class="modal-backdrop" id="checkoutModal">
+    <div class="modal-card checkout-card">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">my herbaloils Checkout</span>
+          <h3 id="checkoutTitle">Shipping &amp; Online Payment</h3>
+        </div>
+        <button type="button" class="icon-close" id="closeCheckoutBtn" aria-label="Close checkout">&times;</button>
+      </div>
+
+      <!-- Step 1: Shipping + Payment Method Selection -->
+      <form id="checkoutForm" class="checkout-form">
+        <div class="checkout-columns">
+          <div class="form-section">
+            <h4>1. Delivery Details</h4>
+            <div class="form-grid">
+              <label>
+                Full Name
+                <input type="text" name="name" required placeholder="Aarav Sharma" />
+              </label>
+              <label>
+                Email Address
+                <input type="email" name="email" required placeholder="aarav@example.com" />
+              </label>
+              <label>
+                Phone Number
+                <input type="tel" name="phone" required placeholder="+1 555 234 5678" />
+              </label>
+              <label>
+                City
+                <input type="text" name="city" required placeholder="Austin" />
+              </label>
+              <label class="full-span">
+                Street Address
+                <input type="text" name="address" required placeholder="420 Botanical Lane, Apt 4B" />
+              </label>
+              <label>
+                Postal / ZIP Code
+                <input type="text" name="postal_code" required placeholder="78701" />
+              </label>
+            </div>
+
+            <h4 class="mt-20">2. Online Payment Method</h4>
+            <div class="payment-methods" id="paymentMethodGroup">
+              <label class="pm-option selected">
+                <input type="radio" name="payment_method" value="card" checked />
+                <span>&#128179; Credit / Debit Card</span>
+              </label>
+              <label class="pm-option">
+                <input type="radio" name="payment_method" value="upi" />
+                <span>&#128241; UPI / QR Pay</span>
+              </label>
+              <label class="pm-option">
+                <input type="radio" name="payment_method" value="netbanking" />
+                <span>&#127974; NetBanking</span>
+              </label>
+              <label class="pm-option">
+                <input type="radio" name="payment_method" value="cod" />
+                <span>&#128181; Cash on Delivery</span>
+              </label>
+            </div>
+
+            <!-- Dynamic Payment Fields -->
+            <div class="payment-box" id="paymentFieldsCard">
+              <div class="form-grid">
+                <label class="full-span">
+                  Card Number
+                  <input type="text" id="cardNumber" maxlength="19" placeholder="4532 8812 9044 1234" />
+                </label>
+                <label>
+                  Expiry (MM/YY)
+                  <input type="text" id="cardExpiry" maxlength="5" placeholder="08/29" />
+                </label>
+                <label>
+                  CVV
+                  <input type="password" id="cardCvv" maxlength="4" placeholder="123" />
+                </label>
+              </div>
+            </div>
+
+            <div class="payment-box hidden" id="paymentFieldsUpi">
+              <label>
+                Enter UPI ID
+                <input type="text" id="upiId" placeholder="yourname@okaxis" />
+              </label>
+              <p class="muted-note">Instant verification via UPI payment gateway.</p>
+            </div>
+
+            <div class="payment-box hidden" id="paymentFieldsNetbanking">
+              <label>
+                Select Your Bank
+                <select id="bankSelect">
+                  <option value="">-- Choose Bank --</option>
+                  <option value="HDFC Bank">HDFC Bank</option>
+                  <option value="ICICI Bank">ICICI Bank</option>
+                  <option value="State Bank of India">State Bank of India</option>
+                  <option value="Chase / Global Bank">Chase / Global Bank</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="payment-box hidden" id="paymentFieldsCod">
+              <p class="muted-note">Pay in cash when your herbal oils arrive at your doorstep.</p>
+            </div>
+          </div>
+
+          <!-- Order Summary -->
+          <div class="summary-section">
+            <h4>Order Summary</h4>
+            <div id="checkoutItemsList" class="checkout-items"></div>
+            <div class="summary-totals">
+              <div class="summary-row"><span>Subtotal</span><span id="coSubtotal">$0.00</span></div>
+              <div class="summary-row"><span>Shipping</span><span id="coShipping">$0.00</span></div>
+              <div class="summary-row"><span>Tax (5%)</span><span id="coTax">$0.00</span></div>
+              <div class="summary-row total"><span>Total</span><strong id="coTotal">$0.00</strong></div>
+            </div>
+            <div class="form-error hidden" id="checkoutError"></div>
+            <button type="submit" class="btn btn-primary btn-full" id="payNowBtn">
+              Pay &amp; Place Order
+            </button>
+            <p class="secure-caption">&#128274; Encrypted &amp; Secure Online Payment</p>
+          </div>
+        </div>
+      </form>
+
+      <!-- Step 2: Confirmation Receipt -->
+      <div id="orderConfirmation" class="confirmation-view hidden">
+        <div class="success-icon">&#10003;</div>
+        <h3>Order Confirmed!</h3>
+        <p>Thank you for shopping with <strong>my herbaloils</strong>.</p>
+        <div class="receipt-box" id="receiptDetails"></div>
+        <button type="button" class="btn btn-primary" id="continueShoppingBtn">Continue Shopping</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div class="modal-backdrop" id="trackModal">
+    <div class="modal-card track-card">
+      <div class="modal-header">
+        <h3>Track Your Order</h3>
+        <button type="button" class="icon-close" id="closeTrackBtn" aria-label="Close">&times;</button>
+      </div>
+      <form id="trackForm" class="track-form">
+        <input type="text" id="trackOrderInput" placeholder="Enter Order # (e.g. MHO-20261202-A1B2C3)" required />
+        <button type="submit" class="btn btn-primary">Check Status</button>
+      </form>
+      <div id="trackResult" class="track-result hidden"></div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

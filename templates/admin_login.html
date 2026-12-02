@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Login — my herbaloils</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <style>
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 32px; width: 100%; max-width: 400px; box-shadow: var(--shadow); }
+    .login-card h2 { font-size: 2rem; color: var(--primary); margin-bottom: 6px; }
+    .login-card p { font-size: 0.88rem; color: var(--muted); margin-bottom: 20px; }
+    .login-form { display: flex; flex-direction: column; gap: 14px; }
+    .login-form label { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; font-weight: 600; }
+    .login-form input { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.92rem; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card">
+      <div class="brand" style="margin-bottom:14px;">
+        <span class="brand-leaf">&#127807;</span>
+        <span class="brand-name">my herbaloils</span>
+      </div>
+      <h2>Admin Sign In</h2>
+      <p>Authorized shop staff only.</p>
+
+      {% if error %}
+      <div class="form-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="POST" action="/admin/login" class="login-form">
+        <label>
+          Username
+          <input type="text" name="username" required autocomplete="username" />
+        </label>
+        <label>
+          Password
+          <input type="password" name="password" required autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>
