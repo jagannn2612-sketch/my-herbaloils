@@ -6,7 +6,7 @@
   <title>my herbaloils — Pure Cold-Pressed &amp; Ayurvedic Herbal Oils</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700;1,800&family=Poppins:ital,wght@0,500;0,700;1,600;1,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
@@ -37,6 +37,7 @@
           <span>Cart</span>
           <span class="cart-badge" id="cartBadge">0</span>
         </button>
+        <a href="/account" class="btn btn-outline" style="padding:8px 14px;font-size:0.86rem;">My Account</a>
       </div>
     </div>
   </header>
@@ -206,16 +207,8 @@
             <h4 class="mt-20">2. Online Payment Method</h4>
             <div class="payment-methods" id="paymentMethodGroup">
               <label class="pm-option selected">
-                <input type="radio" name="payment_method" value="card" checked />
-                <span>&#128179; Credit / Debit Card</span>
-              </label>
-              <label class="pm-option">
-                <input type="radio" name="payment_method" value="upi" />
-                <span>&#128241; UPI / QR Pay</span>
-              </label>
-              <label class="pm-option">
-                <input type="radio" name="payment_method" value="netbanking" />
-                <span>&#127974; NetBanking</span>
+                <input type="radio" name="payment_method" value="razorpay" checked />
+                <span>&#9889; Razorpay (UPI / Cards / NetBanking)</span>
               </label>
               <label class="pm-option">
                 <input type="radio" name="payment_method" value="cod" />
@@ -224,7 +217,9 @@
             </div>
 
             <!-- Dynamic Payment Fields -->
-            <div class="payment-box" id="paymentFieldsCard">
+            <div class="payment-box" id="paymentFieldsRazorpay">
+              <p class="muted-note">Pay securely via Razorpay Checkout (UPI, Credit/Debit Cards, Wallets, NetBanking).</p>
+            </div>
               <div class="form-grid">
                 <label class="full-span">
                   Card Number
@@ -271,8 +266,14 @@
           <div class="summary-section">
             <h4>Order Summary</h4>
             <div id="checkoutItemsList" class="checkout-items"></div>
+            <div style="display:flex;gap:8px;margin:10px 0;">
+              <input type="text" id="couponInput" placeholder="Promo code (HERBAL10)" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:0.84rem;" />
+              <button type="button" id="applyCouponBtn" class="btn btn-outline" style="padding:8px 14px;font-size:0.82rem;">Apply</button>
+            </div>
+            <div id="couponMsg" style="font-size:0.78rem;margin-bottom:8px;"></div>
             <div class="summary-totals">
               <div class="summary-row"><span>Subtotal</span><span id="coSubtotal">$0.00</span></div>
+              <div class="summary-row hidden" id="coDiscountRow" style="color:var(--success);"><span>Discount</span><span id="coDiscount">-$0.00</span></div>
               <div class="summary-row"><span>Shipping</span><span id="coShipping">$0.00</span></div>
               <div class="summary-row"><span>Tax (5%)</span><span id="coTax">$0.00</span></div>
               <div class="summary-row total"><span>Total</span><strong id="coTotal">$0.00</strong></div>
@@ -312,6 +313,7 @@
     </div>
   </div>
 
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
 </html>

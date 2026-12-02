@@ -1,18 +1,18 @@
 :root {
-  --bg: #faf8f5;
+  --bg: #fffbf2;
   --surface: #ffffff;
-  --surface-alt: #f2efe9;
-  --primary: #1b4332;
-  --primary-hover: #143326;
-  --accent: #52b788;
-  --gold: #d4a373;
-  --text: #1f2421;
-  --muted: #5c6660;
-  --border: #e5e0d8;
-  --danger: #b91c1c;
-  --success: #15803d;
-  --radius: 14px;
-  --shadow: 0 12px 32px rgba(27, 67, 50, 0.08);
+  --surface-alt: #fef3c7;
+  --primary: #0f766e;
+  --primary-hover: #0d5e58;
+  --accent: #f59e0b;
+  --gold: #ec4899;
+  --text: #1e293b;
+  --muted: #475569;
+  --border: #fde68a;
+  --danger: #dc2626;
+  --success: #16a34a;
+  --radius: 16px;
+  --shadow: 0 14px 34px rgba(15, 118, 110, 0.12);
 }
 
 * {
@@ -22,14 +22,18 @@
 }
 
 body {
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-  background: var(--bg);
+  font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+  font-style: normal;
+  background: linear-gradient(180deg, #fffbf2 0%, #f0fdfa 100%);
   color: var(--text);
   line-height: 1.6;
 }
 
 h1, h2, h3, .brand-name {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Playfair Display", Georgia, serif;
+  font-weight: 800;
+  font-style: normal;
 }
 
 .container {
@@ -48,11 +52,12 @@ h1, h2, h3, .brand-name {
 
 /* Announcement */
 .announcement-bar {
-  background: var(--primary);
+  background: linear-gradient(90deg, #0f766e, #059669, #d97706);
   color: #fff;
   text-align: center;
-  font-size: 0.82rem;
-  padding: 8px 16px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 9px 16px;
   letter-spacing: 0.3px;
 }
 

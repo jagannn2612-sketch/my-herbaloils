@@ -3,6 +3,9 @@ const state = {
   category: "All",
   search: "",
   cart: JSON.parse(localStorage.getItem("herbaloils_cart") || "[]"),
+  appliedCoupon: null,
+  discount: 0,
+  shippingOverride: null,
 };
 
 const els = {
@@ -186,16 +189,59 @@ function closeCart() {
   els.cartBackdrop.classList.remove("open");
 }
 
-function openCheckout() {
+function updateCheckoutTotals() {
+  const subtotal = state.cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  const baseShipping = subtotal >= 50 ? 0 : 4.99;
+  const shipping = state.shippingOverride !== null ? state.shippingOverride : baseShipping;
+  const taxable = Math.max(0, subtotal - state.discount);
+  const tax = taxable * 0.05;
+  const total = taxable + shipping + tax;
+
+  els.coSubtotal.textContent = money(subtotal);
+  const discRow = document.getElementById("coDiscountRow");
+  if (state.discount > 0) {
+    discRow.classList.remove("hidden");
+    document.getElementById("coDiscount").textContent = `-${money(state.discount)}`;
+  } else {
+    discRow.classList.add("hidden");
+  }
+  els.coShipping.textContent = shipping === 0 ? "FREE" : money(shipping);
+  els.coTax.textContent = money(tax);
+  els.coTotal.textContent = money(total);
+}
+
+async function openCheckout() {
   closeCart();
+  state.appliedCoupon = null;
+  state.discount = 0;
+  state.shippingOverride = null;
+  const couponMsg = document.getElementById("couponMsg");
+  if (couponMsg) couponMsg.textContent = "";
+  const couponInput = document.getElementById("couponInput");
+  if (couponInput) couponInput.value = "";
+
   els.checkoutForm.classList.remove("hidden");
   els.orderConfirmation.classList.add("hidden");
   els.checkoutError.classList.add("hidden");
 
-  const subtotal = state.cart.reduce((s, i) => s + i.price * i.quantity, 0);
-  const shipping = subtotal >= 50 ? 0 : 4.99;
-  const tax = subtotal * 0.05;
-  const total = subtotal + shipping + tax;
+  // Auto-fill logged-in user's details and saved address
+  try {
+    const meRes = await fetch("/api/auth/me");
+    const meData = await meRes.json();
+    if (meData.user) {
+      const u = meData.user;
+      const form = els.checkoutForm;
+      if (u.name && !form.name.value) form.name.value = u.name;
+      if (u.email && !form.email.value) form.email.value = u.email;
+      if (u.phone && !form.phone.value) form.phone.value = u.phone;
+      if (u.addresses && u.addresses.length > 0) {
+        const lastAddr = u.addresses[u.addresses.length - 1];
+        if (!form.address.value) form.address.value = lastAddr.address || "";
+        if (!form.city.value) form.city.value = lastAddr.city || "";
+        if (!form.postal_code.value) form.postal_code.value = lastAddr.postal_code || "";
+      }
+    }
+  } catch (_) {}
 
   els.checkoutItemsList.innerHTML = state.cart
     .map(
@@ -208,10 +254,7 @@ function openCheckout() {
     )
     .join("");
 
-  els.coSubtotal.textContent = money(subtotal);
-  els.coShipping.textContent = shipping === 0 ? "FREE" : money(shipping);
-  els.coTax.textContent = money(tax);
-  els.coTotal.textContent = money(total);
+  updateCheckoutTotals();
   els.checkoutModal.classList.add("open");
 }
 
@@ -221,12 +264,12 @@ function switchPaymentFields(method) {
     opt.classList.toggle("selected", input.value === method);
   });
 
-  document.getElementById("paymentFieldsCard").classList.toggle("hidden", method !== "card");
-  document.getElementById("paymentFieldsUpi").classList.toggle("hidden", method !== "upi");
-  document.getElementById("paymentFieldsNetbanking").classList.toggle("hidden", method !== "netbanking");
-  document.getElementById("paymentFieldsCod").classList.toggle("hidden", method !== "cod");
+  const rzpBox = document.getElementById("paymentFieldsRazorpay");
+  const codBox = document.getElementById("paymentFieldsCod");
+  if (rzpBox) rzpBox.classList.toggle("hidden", method !== "razorpay");
+  if (codBox) codBox.classList.toggle("hidden", method !== "cod");
 
-  els.payNowBtn.textContent = method === "cod" ? "Place COD Order" : "Pay & Place Order";
+  els.payNowBtn.textContent = method === "cod" ? "Place COD Order" : "Pay with Razorpay";
 }
 
 // Event Listeners
@@ -282,47 +325,83 @@ els.checkoutForm.addEventListener("submit", async (e) => {
       body: JSON.stringify({
         customer,
         payment_method: paymentMethod,
+        coupon_code: state.appliedCoupon,
         items: state.cart.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
       }),
     });
     const orderData = await orderRes.json();
     if (!orderRes.ok) throw new Error(orderData.error || "Could not create order.");
 
-    const paymentDetails = {
-      card_number: document.getElementById("cardNumber").value,
-      expiry: document.getElementById("cardExpiry").value,
-      cvv: document.getElementById("cardCvv").value,
-      upi_id: document.getElementById("upiId").value,
-      bank: document.getElementById("bankSelect").value,
-    };
+    let confirmed;
+    if (paymentMethod === "razorpay") {
+      const rzpCreateRes = await fetch("/api/payments/razorpay/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_number: orderData.order_number }),
+      });
+      const rzpData = await rzpCreateRes.json();
+      if (!rzpCreateRes.ok) throw new Error(rzpData.error || "Could not initialize Razorpay.");
 
-    const payRes = await fetch("/api/payments/confirm", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        order_number: orderData.order_number,
-        payment_method: paymentMethod,
-        payment_details: paymentDetails,
-      }),
-    });
-    const payData = await payRes.json();
-    if (!payRes.ok) throw new Error(payData.error || "Payment failed.");
-
-    const confirmed = payData.order;
-    els.checkoutForm.classList.add("hidden");
-    els.orderConfirmation.classList.remove("hidden");
-    els.receiptDetails.innerHTML = `
-      <div><strong>Order Number:</strong> ${confirmed.order_number}</div>
-      <div><strong>Transaction ID:</strong> ${confirmed.transaction_id}</div>
-      <div><strong>Payment Status:</strong> ${confirmed.payment_status.toUpperCase()}</div>
-      <div><strong>Amount:</strong> ${money(confirmed.total_amount)}</div>
-      <div><strong>Delivering To:</strong> ${confirmed.customer_name}, ${confirmed.shipping_address}, ${confirmed.city}</div>
-    `;
-
+      if (rzpData.mode === "live_razorpay" && window.Razorpay) {
+        confirmed = await new Promise((resolve, reject) => {
+          const rzp = new window.Razorpay({
+            key: rzpData.key_id,
+            amount: rzpData.amount,
+            currency: rzpData.currency,
+            name: "my herbaloils",
+            description: `Order ${orderData.order_number}`,
+            order_id: rzpData.razorpay_order_id,
+            prefill: { name: customer.name, email: customer.email, contact: customer.phone },
+            handler: async (response) => {
+              const vRes = await fetch("/api/payments/razorpay/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  order_number: orderData.order_number,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+              });
+              const vData = await vRes.json();
+              if (!vRes.ok) return reject(new Error(vData.error || "Verification failed."));
+              resolve(vData.order);
+            },
+            modal: { ondismiss: () => reject(new Error("Payment cancelled by user.")) },
+          });
+          rzp.open();
+        });
+      } else {
+        const vRes = await fetch("/api/payments/razorpay/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            order_number: orderData.order_number,
+            razorpay_order_id: rzpData.razorpay_order_id,
+          }),
+        });
+        const vData = await vRes.json();
+        if (!vRes.ok) throw new Error(vData.error || "Razorpay verification failed.");
+        confirmed = vData.order;
+      }
+    } else {
+      const payRes = await fetch("/api/payments/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_number: orderData.order_number,
+          payment_method: paymentMethod,
+          payment_details: {},
+        }),
+      });
+      const payData = await payRes.json();
+      if (!payRes.ok) throw new Error(payData.error || "Payment failed.");
+      confirmed = payData.order;
+    }
     state.cart = [];
     saveCart();
     renderCart();
-    loadProducts();
+    window.location.href = `/order-success/${encodeURIComponent(confirmed.order_number)}`;
   } catch (err) {
     els.checkoutError.textContent = err.message;
     els.checkoutError.classList.remove("hidden");
@@ -362,6 +441,32 @@ els.trackForm.addEventListener("submit", async (e) => {
     <div><strong>Payment:</strong> ${o.payment_status} (${o.payment_method.toUpperCase()})</div>
     <div><strong>Total:</strong> ${money(o.total_amount)}</div>
   `;
+});
+
+document.getElementById("applyCouponBtn").addEventListener("click", async () => {
+  const code = document.getElementById("couponInput").value.trim();
+  const msgEl = document.getElementById("couponMsg");
+  const subtotal = state.cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  const res = await fetch("/api/coupons/validate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code, subtotal }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    state.appliedCoupon = null;
+    state.discount = 0;
+    state.shippingOverride = null;
+    msgEl.style.color = "var(--danger)";
+    msgEl.textContent = data.error;
+  } else {
+    state.appliedCoupon = data.code;
+    state.discount = data.discount;
+    state.shippingOverride = data.shipping_fee;
+    msgEl.style.color = "var(--success)";
+    msgEl.textContent = `Applied ${data.code}: ${data.label}`;
+  }
+  updateCheckoutTotals();
 });
 
 // Init

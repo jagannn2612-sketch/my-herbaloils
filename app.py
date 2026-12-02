@@ -3,13 +3,23 @@ import re
 import secrets
 from datetime import datetime, timezone
 from functools import wraps
+import razorpay
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
-from db import get_next_sequence, init_db, orders_col, products_col, reviews_col
+from werkzeug.security import check_password_hash, generate_password_hash
+from db import get_next_sequence, init_db, orders_col, products_col, reviews_col, users_col
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "my-herbaloils-secret-key-change-in-prod")
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "herbaloils2026")
+
+RAZORPAY_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "")
+RAZORPAY_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "")
+razorpay_client = (
+    razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
+    if RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET
+    else None
+)
 
 init_db()
 
@@ -19,8 +29,19 @@ def admin_required(fn):
     def wrapper(*args, **kwargs):
         if not session.get("is_admin"):
             if request.path.startswith("/api/"):
-                return jsonify({"error": "Unauthorized. Admin login required."}), 401
+                return jsonify({"error": "Unauthorized. Super Admin login required."}), 401
             return redirect(url_for("admin_login"))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def user_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            if request.path.startswith("/api/"):
+                return jsonify({"error": "Please sign in to your account."}), 401
+            return redirect(url_for("user_account_page"))
         return fn(*args, **kwargs)
     return wrapper
 
@@ -33,36 +54,130 @@ def clean_doc(doc):
     return doc
 
 
+# -------------------- Storefront & User Panel Pages --------------------
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template("index.html", razorpay_key_id=RAZORPAY_KEY_ID)
 
 
-@app.route("/admin/login", methods=["GET", "POST"])
-def admin_login():
-    error = None
-    if request.method == "POST":
-        username = (request.form.get("username") or "").strip()
-        password = request.form.get("password") or ""
-        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
-            session["is_admin"] = True
-            return redirect(url_for("admin_page"))
-        error = "Invalid username or password."
-    return render_template("admin_login.html", error=error)
+@app.route("/account")
+def user_account_page():
+    return render_template("account.html")
 
 
-@app.route("/admin/logout", methods=["POST"])
-def admin_logout():
-    session.pop("is_admin", None)
-    return redirect(url_for("admin_login"))
+@app.route("/order-success/<order_number>")
+def order_success_page(order_number):
+    order = clean_doc(orders_col.find_one({"order_number": order_number}))
+    if not order:
+        return redirect(url_for("home"))
+    return render_template("order_success.html", order=order)
 
 
-@app.route("/admin")
-@admin_required
-def admin_page():
-    return render_template("admin.html")
+# -------------------- User Auth & Account APIs --------------------
+@app.route("/api/auth/register", methods=["POST"])
+def register_user():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    phone = (data.get("phone") or "").strip()
+    password = data.get("password") or ""
+
+    if not name or not email or len(password) < 6:
+        return jsonify({"error": "Name, valid email, and password (min 6 chars) are required."}), 400
+
+    if users_col.find_one({"email": email}):
+        return jsonify({"error": "An account with this email already exists."}), 409
+
+    user_id = get_next_sequence("user_id")
+    user_doc = {
+        "id": user_id,
+        "name": name,
+        "email": email,
+        "phone": phone,
+        "password_hash": generate_password_hash(password),
+        "addresses": [],
+        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
+    }
+    users_col.insert_one(user_doc)
+
+    session["user_id"] = user_id
+    session["user_name"] = name
+    session["user_email"] = email
+
+    return jsonify({"user": {"id": user_id, "name": name, "email": email, "phone": phone}}), 201
 
 
+@app.route("/api/auth/login", methods=["POST"])
+def login_user():
+    data = request.get_json(silent=True) or {}
+    email = (data.get("email") or "").strip().lower()
+    password = data.get("password") or ""
+
+    user = users_col.find_one({"email": email})
+    if not user or not check_password_hash(user["password_hash"], password):
+        return jsonify({"error": "Invalid email or password."}), 401
+
+    session["user_id"] = user["id"]
+    session["user_name"] = user["name"]
+    session["user_email"] = user["email"]
+
+    return jsonify(
+        {
+            "user": {
+                "id": user["id"],
+                "name": user["name"],
+                "email": user["email"],
+                "phone": user.get("phone", ""),
+            }
+        }
+    )
+
+
+@app.route("/api/auth/logout", methods=["POST"])
+def logout_user():
+    session.pop("user_id", None)
+    session.pop("user_name", None)
+    session.pop("user_email", None)
+    return jsonify({"message": "Logged out."})
+
+
+@app.route("/api/auth/me", methods=["GET"])
+def auth_me():
+    uid = session.get("user_id")
+    if not uid:
+        return jsonify({"user": None})
+    user = users_col.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
+    return jsonify({"user": user})
+
+
+@app.route("/api/user/orders", methods=["GET"])
+@user_required
+def user_orders():
+    uid = session.get("user_id")
+    email = session.get("user_email")
+    orders = list(
+        orders_col.find({"$or": [{"user_id": uid}, {"customer_email": email}]}, {"_id": 0}).sort("id", -1)
+    )
+    return jsonify({"orders": orders})
+
+
+@app.route("/api/user/addresses", methods=["POST"])
+@user_required
+def add_user_address():
+    uid = session.get("user_id")
+    data = request.get_json(silent=True) or {}
+    address = (data.get("address") or "").strip()
+    city = (data.get("city") or "").strip()
+    postal_code = (data.get("postal_code") or "").strip()
+    if not address or not city or not postal_code:
+        return jsonify({"error": "Address, city, and postal code are required."}), 400
+
+    addr_obj = {"address": address, "city": city, "postal_code": postal_code}
+    users_col.update_one({"id": uid}, {"$push": {"addresses": addr_obj}})
+    return jsonify({"address": addr_obj}), 201
+
+
+# -------------------- Products & Reviews APIs --------------------
 @app.route("/api/products", methods=["GET"])
 def get_products():
     category = request.args.get("category", "").strip()
@@ -87,7 +202,7 @@ def product_reviews(product_id):
         return jsonify({"reviews": rows})
 
     data = request.get_json(silent=True) or {}
-    author = (data.get("author") or "").strip()
+    author = (data.get("author") or session.get("user_name") or "").strip()
     comment = (data.get("comment") or "").strip()
     rating = int(data.get("rating", 5))
     if not author or not comment or not (1 <= rating <= 5):
@@ -96,6 +211,7 @@ def product_reviews(product_id):
     review_doc = {
         "id": get_next_sequence("review_id"),
         "product_id": product_id,
+        "user_id": session.get("user_id"),
         "author": author,
         "rating": rating,
         "comment": comment,
@@ -106,12 +222,50 @@ def product_reviews(product_id):
     return jsonify({"review": review_doc}), 201
 
 
+COUPONS = {
+    "HERBAL10": {"type": "percent", "value": 10, "min_subtotal": 0, "label": "10% Off"},
+    "WELCOME15": {"type": "percent", "value": 15, "min_subtotal": 30, "label": "15% Off ($30+ orders)"},
+    "FREESHIP": {"type": "free_shipping", "value": 0, "min_subtotal": 0, "label": "Free Shipping"},
+}
+
+
+def compute_discount(coupon_code, subtotal, shipping_fee):
+    code = (coupon_code or "").strip().upper()
+    if not code or code not in COUPONS:
+        return None, 0.0, shipping_fee
+    c = COUPONS[code]
+    if subtotal < c["min_subtotal"]:
+        return None, 0.0, shipping_fee
+    if c["type"] == "percent":
+        discount = round(subtotal * (c["value"] / 100.0), 2)
+        return code, discount, shipping_fee
+    if c["type"] == "free_shipping":
+        return code, 0.0, 0.0
+    return None, 0.0, shipping_fee
+
+
+@app.route("/api/coupons/validate", methods=["POST"])
+def validate_coupon():
+    data = request.get_json(silent=True) or {}
+    code = (data.get("code") or "").strip().upper()
+    subtotal = float(data.get("subtotal", 0))
+    shipping = 0.0 if subtotal >= 50.0 else 4.99
+    if code not in COUPONS:
+        return jsonify({"error": "Invalid coupon code. Try HERBAL10, WELCOME15, or FREESHIP."}), 400
+    c = COUPONS[code]
+    if subtotal < c["min_subtotal"]:
+        return jsonify({"error": f"{code} requires a minimum order of ${c['min_subtotal']}."}), 400
+    applied, discount, new_shipping = compute_discount(code, subtotal, shipping)
+    return jsonify({"code": applied, "discount": discount, "shipping_fee": new_shipping, "label": c["label"]})
+
+
+# -------------------- Orders & Razorpay Payment APIs --------------------
 @app.route("/api/orders", methods=["POST"])
 def create_order():
     data = request.get_json(silent=True) or {}
     customer = data.get("customer") or {}
     items = data.get("items") or []
-    payment_method = (data.get("payment_method") or "card").strip().lower()
+    payment_method = (data.get("payment_method") or "razorpay").strip().lower()
 
     required_fields = ["name", "email", "phone", "address", "city", "postal_code"]
     missing = [f for f in required_fields if not str(customer.get(f, "")).strip()]
@@ -121,7 +275,7 @@ def create_order():
     if not items:
         return jsonify({"error": "Your cart is empty."}), 400
 
-    if payment_method not in {"card", "upi", "netbanking", "cod"}:
+    if payment_method not in {"razorpay", "card", "upi", "netbanking", "cod"}:
         return jsonify({"error": "Invalid payment method."}), 400
 
     subtotal = 0.0
@@ -153,8 +307,10 @@ def create_order():
 
     subtotal = round(subtotal, 2)
     shipping_fee = 0.0 if subtotal >= 50.0 else 4.99
-    tax = round(subtotal * 0.05, 2)
-    total_amount = round(subtotal + shipping_fee + tax, 2)
+    coupon_code, discount, shipping_fee = compute_discount(data.get("coupon_code"), subtotal, shipping_fee)
+    taxable = max(0.0, subtotal - discount)
+    tax = round(taxable * 0.05, 2)
+    total_amount = round(taxable + shipping_fee + tax, 2)
 
     order_id = get_next_sequence("order_id")
     order_number = f"MHO-{datetime.now().strftime('%Y%m%d')}-{secrets.token_hex(3).upper()}"
@@ -162,24 +318,42 @@ def create_order():
     order_doc = {
         "id": order_id,
         "order_number": order_number,
+        "user_id": session.get("user_id"),
         "customer_name": customer["name"].strip(),
-        "customer_email": customer["email"].strip(),
+        "customer_email": customer["email"].strip().lower(),
         "customer_phone": customer["phone"].strip(),
         "shipping_address": customer["address"].strip(),
         "city": customer["city"].strip(),
         "postal_code": customer["postal_code"].strip(),
         "subtotal": subtotal,
+        "coupon_code": coupon_code,
+        "discount": discount,
         "shipping_fee": shipping_fee,
         "tax": tax,
         "total_amount": total_amount,
         "payment_method": payment_method,
         "payment_status": "pending",
         "transaction_id": None,
+        "razorpay_order_id": None,
+        "razorpay_payment_id": None,
         "order_status": "pending",
         "items": verified_items,
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
     }
     orders_col.insert_one(order_doc)
+
+    # Auto-save delivery address to logged-in user's account if not already saved
+    uid = session.get("user_id")
+    if uid:
+        addr_obj = {
+            "address": customer["address"].strip(),
+            "city": customer["city"].strip(),
+            "postal_code": customer["postal_code"].strip(),
+        }
+        users_col.update_one(
+            {"id": uid, "addresses": {"$ne": addr_obj}},
+            {"$push": {"addresses": addr_obj}},
+        )
 
     return jsonify(
         {
@@ -194,11 +368,104 @@ def create_order():
     ), 201
 
 
+@app.route("/api/payments/razorpay/create-order", methods=["POST"])
+def razorpay_create_order():
+    data = request.get_json(silent=True) or {}
+    order_number = (data.get("order_number") or "").strip()
+    order = orders_col.find_one({"order_number": order_number})
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+
+    amount_paise = int(round(order["total_amount"] * 100))
+
+    if razorpay_client:
+        rzp_order = razorpay_client.order.create(
+            {
+                "amount": amount_paise,
+                "currency": "INR",
+                "receipt": order_number,
+                "payment_capture": 1,
+            }
+        )
+        rzp_order_id = rzp_order["id"]
+        mode = "live_razorpay"
+    else:
+        rzp_order_id = f"order_rzp_{secrets.token_hex(6)}"
+        mode = "test_simulation"
+
+    orders_col.update_one(
+        {"id": order["id"]},
+        {"$set": {"razorpay_order_id": rzp_order_id}},
+    )
+
+    return jsonify(
+        {
+            "razorpay_order_id": rzp_order_id,
+            "amount": amount_paise,
+            "currency": "INR",
+            "key_id": RAZORPAY_KEY_ID or "rzp_test_demo",
+            "mode": mode,
+            "order_number": order_number,
+        }
+    )
+
+
+@app.route("/api/payments/razorpay/verify", methods=["POST"])
+def razorpay_verify_payment():
+    data = request.get_json(silent=True) or {}
+    order_number = (data.get("order_number") or "").strip()
+    rzp_order_id = (data.get("razorpay_order_id") or "").strip()
+    rzp_payment_id = (data.get("razorpay_payment_id") or "").strip()
+    rzp_signature = (data.get("razorpay_signature") or "").strip()
+
+    order = orders_col.find_one({"order_number": order_number})
+    if not order:
+        return jsonify({"error": "Order not found."}), 404
+
+    if razorpay_client:
+        try:
+            razorpay_client.utility.verify_payment_signature(
+                {
+                    "razorpay_order_id": rzp_order_id,
+                    "razorpay_payment_id": rzp_payment_id,
+                    "razorpay_signature": rzp_signature,
+                }
+            )
+        except Exception:
+            return jsonify({"error": "Razorpay signature verification failed."}), 400
+    else:
+        if not rzp_payment_id:
+            rzp_payment_id = f"pay_rzp_{secrets.token_hex(6)}"
+
+    for item in order.get("items", []):
+        products_col.update_one(
+            {"id": item["product_id"], "stock": {"$gte": item["quantity"]}},
+            {"$inc": {"stock": -item["quantity"]}},
+        )
+
+    orders_col.update_one(
+        {"id": order["id"]},
+        {
+            "$set": {
+                "payment_method": "razorpay",
+                "payment_status": "paid",
+                "transaction_id": rzp_payment_id,
+                "razorpay_order_id": rzp_order_id or order.get("razorpay_order_id"),
+                "razorpay_payment_id": rzp_payment_id,
+                "order_status": "processing",
+            }
+        },
+    )
+
+    updated = clean_doc(orders_col.find_one({"id": order["id"]}))
+    return jsonify({"order": updated, "message": "Razorpay payment verified!"})
+
+
 @app.route("/api/payments/confirm", methods=["POST"])
 def confirm_payment():
     data = request.get_json(silent=True) or {}
     order_number = (data.get("order_number") or "").strip()
-    payment_method = (data.get("payment_method") or "card").strip().lower()
+    payment_method = (data.get("payment_method") or "cod").strip().lower()
     payment_details = data.get("payment_details") or {}
 
     if not order_number:
@@ -261,6 +528,32 @@ def get_order_by_number(order_number):
     return jsonify({"order": order})
 
 
+# -------------------- Super Admin Panel Routes --------------------
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    error = None
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+        if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+            session["is_admin"] = True
+            return redirect(url_for("admin_page"))
+        error = "Invalid username or password."
+    return render_template("admin_login.html", error=error)
+
+
+@app.route("/admin/logout", methods=["POST"])
+def admin_logout():
+    session.pop("is_admin", None)
+    return redirect(url_for("admin_login"))
+
+
+@app.route("/admin")
+@admin_required
+def admin_page():
+    return render_template("admin.html")
+
+
 @app.route("/api/admin/orders", methods=["GET"])
 @admin_required
 def admin_list_orders():
@@ -277,6 +570,8 @@ def admin_list_orders():
         "online_revenue": sum(o["total_amount"] for o in all_orders if o.get("payment_status") == "paid"),
         "total_revenue": sum(o["total_amount"] for o in all_orders),
         "active_orders": sum(1 for o in all_orders if o.get("order_status") in ("pending", "processing")),
+        "registered_users": users_col.count_documents({}),
+        "low_stock_count": products_col.count_documents({"stock": {"$lte": 10}}),
     }
 
     return jsonify({"orders": orders, "stats": stats})
@@ -296,6 +591,79 @@ def admin_update_order(order_id):
 
     updated = clean_doc(orders_col.find_one({"id": order_id}))
     return jsonify({"order": updated})
+
+
+@app.route("/api/admin/products", methods=["POST"])
+@admin_required
+def admin_create_product():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    category = (data.get("category") or "Wellness").strip()
+    volume = (data.get("volume") or "50 ml").strip()
+    price = float(data.get("price", 0))
+    stock = int(data.get("stock", 25))
+    short_desc = (data.get("short_desc") or "").strip()
+    image_url = (data.get("image_url") or "https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=800&q=80").strip()
+    badge = (data.get("badge") or "New").strip()
+
+    if not name or price <= 0:
+        return jsonify({"error": "Product name and positive price are required."}), 400
+
+    pid = get_next_sequence("product_id")
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") + f"-{pid}"
+    doc = {
+        "id": pid,
+        "name": name,
+        "slug": slug,
+        "category": category,
+        "volume": volume,
+        "price": round(price, 2),
+        "original_price": round(price * 1.15, 2),
+        "stock": stock,
+        "badge": badge,
+        "image_url": image_url,
+        "short_desc": short_desc or f"Pure {name} crafted by my herbaloils.",
+        "benefits": "100% Pure|Cold-Pressed|Lab Tested",
+    }
+    products_col.insert_one(doc)
+    doc.pop("_id", None)
+    return jsonify({"product": doc}), 201
+
+
+@app.route("/api/admin/products/<int:product_id>", methods=["PATCH", "DELETE"])
+@admin_required
+def admin_manage_product(product_id):
+    if request.method == "DELETE":
+        res = products_col.delete_one({"id": product_id})
+        if res.deleted_count == 0:
+            return jsonify({"error": "Product not found."}), 404
+        return jsonify({"deleted": True})
+
+    data = request.get_json(silent=True) or {}
+    updates = {}
+    if "price" in data:
+        updates["price"] = round(float(data["price"]), 2)
+    if "stock" in data:
+        updates["stock"] = int(data["stock"])
+    if "badge" in data:
+        updates["badge"] = str(data["badge"]).strip()
+
+    if not updates:
+        return jsonify({"error": "No valid fields to update."}), 400
+
+    res = products_col.update_one({"id": product_id}, {"$set": updates})
+    if res.matched_count == 0:
+        return jsonify({"error": "Product not found."}), 404
+
+    updated = clean_doc(products_col.find_one({"id": product_id}))
+    return jsonify({"product": updated})
+
+
+@app.route("/api/admin/users", methods=["GET"])
+@admin_required
+def admin_list_users():
+    users = list(users_col.find({}, {"_id": 0, "password_hash": 0}).sort("id", -1))
+    return jsonify({"users": users})
 
 
 if __name__ == "__main__":

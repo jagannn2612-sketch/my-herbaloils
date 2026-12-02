@@ -11,6 +11,7 @@ db = client["my_herbaloils"]
 products_col = db["products"]
 orders_col = db["orders"]
 reviews_col = db["reviews"]
+users_col = db["users"]
 counters_col = db["counters"]
 
 
@@ -29,6 +30,8 @@ def init_db():
     products_col.create_index("slug", unique=True)
     orders_col.create_index("id", unique=True)
     orders_col.create_index("order_number", unique=True)
+    users_col.create_index("id", unique=True)
+    users_col.create_index("email", unique=True)
 
     if products_col.count_documents({}) == 0:
         seed_products = [

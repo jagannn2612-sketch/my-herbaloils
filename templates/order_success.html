@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order Confirmed — my herbaloils</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <style>
+    .success-page { padding: 48px 20px 72px; max-width: 640px; margin: 0 auto; }
+    .success-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; box-shadow: var(--shadow); text-align: center; }
+    .success-card h1 { font-size: 2.3rem; color: var(--primary); margin-bottom: 6px; }
+    .receipt-list { text-align: left; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 22px 0; }
+    .receipt-item { display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.9rem; border-bottom: 1px dashed var(--border); }
+    .receipt-item:last-child { border-bottom: none; }
+    .success-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="/" class="brand">
+        <span class="brand-leaf">&#127807;</span>
+        <span class="brand-name">my herbaloils</span>
+      </a>
+      <div class="header-actions">
+        <a href="/account" class="btn btn-outline">My Account</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="success-page">
+    <div class="success-card">
+      <div class="success-icon">&#10003;</div>
+      <h1>Order Placed Successfully!</h1>
+      <p style="color:var(--muted);">
+        Thank you, <strong>{{ order.customer_name }}</strong>. Your order <strong>{{ order.order_number }}</strong> is confirmed.
+      </p>
+
+      <div class="receipt-list">
+        <div class="receipt-item"><span>Order Number</span><strong>{{ order.order_number }}</strong></div>
+        <div class="receipt-item"><span>Payment Method</span><strong>{{ order.payment_method | upper }}</strong></div>
+        <div class="receipt-item"><span>Payment Status</span><strong>{{ order.payment_status | upper }}</strong></div>
+        <div class="receipt-item"><span>Transaction ID</span><strong>{{ order.transaction_id or '-' }}</strong></div>
+        <div class="receipt-item"><span>Delivering To</span><span>{{ order.shipping_address }}, {{ order.city }} - {{ order.postal_code }}</span></div>
+      </div>
+
+      <div class="receipt-list">
+        <strong style="display:block;margin-bottom:8px;">Items Purchased</strong>
+        {% for item in order['items'] %}
+        <div class="receipt-item">
+          <span>{{ item.product_name }} &times; {{ item.quantity }}</span>
+          <span>${{ "%.2f"|format(item.line_total) }}</span>
+        </div>
+        {% endfor %}
+        {% if order.discount and order.discount > 0 %}
+        <div class="receipt-item" style="color:var(--success);">
+          <span>Discount ({{ order.coupon_code }})</span>
+          <span>-${{ "%.2f"|format(order.discount) }}</span>
+        </div>
+        {% endif %}
+        <div class="receipt-item" style="font-size:1.05rem;color:var(--primary);font-weight:700;padding-top:10px;">
+          <span>Total Paid</span>
+          <span>${{ "%.2f"|format(order.total_amount) }}</span>
+        </div>
+      </div>
+
+      <div class="success-actions">
+        <a href="/account" class="btn btn-primary">View in My Account</a>
+        <a href="/" class="btn btn-outline">Continue Shopping</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
