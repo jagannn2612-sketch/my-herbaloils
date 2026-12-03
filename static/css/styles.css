@@ -867,6 +867,41 @@ h1, h2, h3, .brand-name {
   }
 }
 
+@media (max-width: 640px) {
+  .header-inner {
+    height: auto;
+    padding: 10px 0;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .search-box {
+    order: 3;
+    width: 100%;
+  }
+  .search-box input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .hero {
+    padding: 28px 0 24px;
+  }
+  .hero-visual img {
+    height: 240px;
+  }
+  .form-grid,
+  .payment-methods {
+    grid-template-columns: 1fr;
+  }
+  input, select, button, .btn {
+    font-size: 16px;
+  }
+}
+
 /* Colourful Floating Animations */
 @keyframes floatGentle {
   0%, 100% { transform: translateY(0px); }
