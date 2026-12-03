@@ -3,6 +3,7 @@ const state = {
   category: "All",
   search: "",
   cart: JSON.parse(localStorage.getItem("herbaloils_cart") || "[]"),
+  user: null,
   appliedCoupon: null,
   discount: 0,
   shippingOverride: null,
@@ -60,6 +61,32 @@ async function loadProducts() {
   const data = await res.json();
   state.products = data.products || [];
   renderProducts();
+  renderFeaturedSwiper();
+}
+
+function renderFeaturedSwiper() {
+  const wrapper = document.getElementById("featuredSwiperWrapper");
+  if (!wrapper || !state.products.length || wrapper.dataset.loaded) return;
+  wrapper.dataset.loaded = "1";
+  wrapper.innerHTML = state.products.slice(0, 6).map(p => `
+    <div class="swiper-slide" style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;align-items:center;gap:14px;">
+      <img src="${p.image_url}" alt="${p.name}" style="width:78px;height:78px;border-radius:12px;object-fit:cover;" />
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:0.75rem;color:var(--primary);">${p.badge || p.category}</div>
+        <div style="font-weight:700;font-size:0.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${p.name}</div>
+        <div style="color:var(--primary);font-weight:700;">${money(p.price)}</div>
+      </div>
+    </div>
+  `).join("");
+  if (window.Swiper) {
+    new window.Swiper(".featuredSwiper", {
+      slidesPerView: 1,
+      spaceBetween: 16,
+      autoplay: { delay: 2800, disableOnInteraction: false },
+      pagination: { el: ".swiper-pagination", clickable: true },
+      breakpoints: { 640: { slidesPerView: 2 }, 1024: { slidesPerView: 3 } },
+    });
+  }
 }
 
 function renderProducts() {
@@ -105,6 +132,11 @@ function renderProducts() {
 }
 
 window.addToCart = function (productId) {
+  if (!state.user) {
+    alert("Please sign in with your email first to add products to your cart.");
+    window.location.href = "/account";
+    return;
+  }
   const product = state.products.find((p) => p.id === productId);
   if (!product || product.stock <= 0) return;
 
@@ -287,6 +319,15 @@ els.searchInput.addEventListener("input", (e) => {
   loadProducts();
 });
 
+els.searchInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    state.search = e.target.value;
+    loadProducts();
+    document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+  }
+});
+
 els.openCartBtn.addEventListener("click", openCart);
 els.closeCartBtn.addEventListener("click", closeCart);
 els.cartBackdrop.addEventListener("click", closeCart);
@@ -348,7 +389,7 @@ els.checkoutForm.addEventListener("submit", async (e) => {
             key: rzpData.key_id,
             amount: rzpData.amount,
             currency: rzpData.currency,
-            name: "my herbaloils",
+            name: "HERBAGLOW",
             description: `Order ${orderData.order_number}`,
             order_id: rzpData.razorpay_order_id,
             prefill: { name: customer.name, email: customer.email, contact: customer.phone },
@@ -469,6 +510,44 @@ document.getElementById("applyCouponBtn").addEventListener("click", async () => 
   updateCheckoutTotals();
 });
 
+// Colourful floating click animation
+document.addEventListener("click", (e) => {
+  const colors = ["#0f766e", "#f59e0b", "#ec4899", "#10b981", "#8b5cf6", "#ef4444"];
+  for (let i = 0; i < 8; i++) {
+    const dot = document.createElement("span");
+    dot.className = "click-sparkle";
+    const angle = (Math.PI * 2 * i) / 8;
+    const dist = 28 + Math.random() * 28;
+    dot.style.left = `${e.clientX - 6}px`;
+    dot.style.top = `${e.clientY - 6}px`;
+    dot.style.background = colors[i % colors.length];
+    dot.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    dot.style.setProperty("--ty", `${Math.sin(angle) * dist - 20}px`);
+    document.body.appendChild(dot);
+    setTimeout(() => dot.remove(), 750);
+  }
+});
+
+// Per-user Theme Switcher (saved in localStorage)
+const themeSwitcher = document.getElementById("themeSwitcher");
+const savedTheme = localStorage.getItem("herbaglow_theme") || "emerald";
+document.body.setAttribute("data-theme", savedTheme);
+if (themeSwitcher) {
+  themeSwitcher.value = savedTheme;
+  themeSwitcher.addEventListener("change", (e) => {
+    const t = e.target.value;
+    document.body.setAttribute("data-theme", t);
+    localStorage.setItem("herbaglow_theme", t);
+  });
+}
+
 // Init
+if (window.AOS) {
+  window.AOS.init({ duration: 700, once: true });
+}
+fetch("/api/auth/me")
+  .then((r) => r.json())
+  .then((d) => { state.user = d.user || null; })
+  .catch(() => {});
 loadProducts();
 renderCart();

@@ -25,7 +25,8 @@ body {
   font-family: "Poppins", -apple-system, BlinkMacSystemFont, sans-serif;
   font-weight: 600;
   font-style: normal;
-  background: linear-gradient(180deg, #fffbf2 0%, #f0fdfa 100%);
+  background: linear-gradient(-45deg, #d1fae5, #fef3c7, #fce7f3, #cffafe);
+  background-attachment: fixed;
   color: var(--text);
   line-height: 1.6;
 }
@@ -374,8 +375,8 @@ h1, h2, h3, .brand-name {
 }
 
 .product-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: var(--radius);
   overflow: hidden;
   display: flex;
@@ -864,4 +865,86 @@ h1, h2, h3, .brand-name {
   .search-box input {
     width: 140px;
   }
+}
+
+/* Colourful Floating Animations */
+@keyframes floatGentle {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes floatSparkle {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx), var(--ty)) scale(0.3);
+  }
+}
+
+.hero-visual img {
+  animation: floatGentle 4.5s ease-in-out infinite;
+}
+
+.hero-card {
+  animation: floatGentle 3.5s ease-in-out infinite;
+  border: 2px solid var(--accent);
+}
+
+.product-card:hover {
+  transform: translateY(-8px) scale(1.01);
+  box-shadow: 0 18px 40px rgba(15, 118, 110, 0.18), 0 0 20px rgba(245, 158, 11, 0.22);
+}
+
+.click-sparkle {
+  position: fixed;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 9999;
+  animation: floatSparkle 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Per-User Themes */
+body[data-theme="sunset"] {
+  --primary: #c2410c;
+  --primary-hover: #9a3412;
+  --accent: #f59e0b;
+  --border: #fed7aa;
+  background: linear-gradient(-45deg, #ffedd5, #fef3c7, #fce7f3, #fed7aa);
+  background-size: 400% 400%;
+}
+
+body[data-theme="lavender"] {
+  --primary: #6d28d9;
+  --primary-hover: #5b21b6;
+  --accent: #ec4899;
+  --border: #ddd6fe;
+  background: linear-gradient(-45deg, #ede9fe, #fce7f3, #e0e7ff, #f3e8ff);
+  background-size: 400% 400%;
+}
+
+body[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-alt: #334155;
+  --primary: #10b981;
+  --primary-hover: #059669;
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --border: #334155;
+  background: linear-gradient(-45deg, #0f172a, #1e293b, #064e3b, #1e1b4b);
+  background-size: 400% 400%;
+}
+
+body[data-theme="dark"] .product-card {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: #334155;
+}
+
+body[data-theme="dark"] .site-header {
+  background: rgba(15, 23, 42, 0.92);
 }

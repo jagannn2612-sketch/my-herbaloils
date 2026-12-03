@@ -1,6 +1,8 @@
 import os
 import re
 import secrets
+import smtplib
+from email.message import EmailMessage
 from datetime import datetime, timezone
 from functools import wraps
 import razorpay
@@ -52,6 +54,44 @@ def clean_doc(doc):
     doc = dict(doc)
     doc.pop("_id", None)
     return doc
+
+
+def send_order_confirmation_email(order):
+    smtp_host = os.environ.get("SMTP_HOST", "")
+    smtp_port = int(os.environ.get("SMTP_PORT", "587"))
+    smtp_user = os.environ.get("SMTP_USER", "")
+    smtp_pass = os.environ.get("SMTP_PASS", "")
+    to_email = order.get("customer_email")
+    if not to_email:
+        return
+    items_txt = "\n".join(
+        f"- {i['product_name']} x {i['quantity']} = ${i['line_total']:.2f}"
+        for i in order.get("items", [])
+    )
+    body = (
+        f"Hi {order.get('customer_name')},\n\n"
+        f"Thank you for your order with HERBAGLOW!\n"
+        f"Order Number: {order.get('order_number')}\n"
+        f"Payment Method: {order.get('payment_method', '').upper()} ({order.get('payment_status')})\n"
+        f"Total: ${order.get('total_amount', 0):.2f}\n\n"
+        f"Items:\n{items_txt}\n\n"
+        f"Delivering To: {order.get('shipping_address')}, {order.get('city')} - {order.get('postal_code')}\n"
+    )
+    if not (smtp_host and smtp_user and smtp_pass):
+        print(f"[EMAIL LOG] To: {to_email} | Order: {order.get('order_number')}")
+        return
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = f"HERBAGLOW — Order Confirmed ({order.get('order_number')})"
+        msg["From"] = smtp_user
+        msg["To"] = to_email
+        msg.set_content(body)
+        with smtplib.SMTP(smtp_host, smtp_port) as server:
+            server.starttls()
+            server.login(smtp_user, smtp_pass)
+            server.send_message(msg)
+    except Exception as exc:
+        print(f"[EMAIL ERROR] {exc}")
 
 
 # -------------------- Storefront & User Panel Pages --------------------
@@ -188,8 +228,18 @@ def get_products():
         query["category"] = {"$regex": f"^{re.escape(category)}$", "$options": "i"}
 
     if search:
-        regex = {"$regex": re.escape(search), "$options": "i"}
-        query["$or"] = [{"name": regex}, {"short_desc": regex}, {"category": regex}]
+        words = [w for w in search.split() if w]
+        if words:
+            query["$and"] = [
+                {
+                    "$or": [
+                        {"name": {"$regex": re.escape(w), "$options": "i"}},
+                        {"short_desc": {"$regex": re.escape(w), "$options": "i"}},
+                        {"category": {"$regex": re.escape(w), "$options": "i"}},
+                    ]
+                }
+                for w in words
+            ]
 
     rows = products_col.find(query, {"_id": 0}).sort("id", 1)
     return jsonify({"products": list(rows)})
@@ -458,6 +508,7 @@ def razorpay_verify_payment():
     )
 
     updated = clean_doc(orders_col.find_one({"id": order["id"]}))
+    send_order_confirmation_email(updated)
     return jsonify({"order": updated, "message": "Razorpay payment verified!"})
 
 
@@ -517,6 +568,7 @@ def confirm_payment():
         },
     )
     updated = clean_doc(orders_col.find_one({"id": order["id"]}))
+    send_order_confirmation_email(updated)
     return jsonify({"order": updated, "message": "Payment confirmed!"})
 
 
@@ -622,7 +674,7 @@ def admin_create_product():
         "stock": stock,
         "badge": badge,
         "image_url": image_url,
-        "short_desc": short_desc or f"Pure {name} crafted by my herbaloils.",
+        "short_desc": short_desc or f"Pure {name} crafted by HERBAGLOW.",
         "benefits": "100% Pure|Cold-Pressed|Lab Tested",
     }
     products_col.insert_one(doc)

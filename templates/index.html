@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>my herbaloils — Pure Cold-Pressed &amp; Ayurvedic Herbal Oils</title>
+  <title>HERBAGLOW — Pure Cold-Pressed &amp; Ayurvedic Herbal Oils</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,700;1,800&family=Poppins:ital,wght@0,500;0,700;1,600;1,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/aos@2.3.4/dist/aos.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
@@ -20,12 +22,13 @@
     <div class="container header-inner">
       <a href="/" class="brand">
         <span class="brand-leaf" aria-hidden="true">&#127807;</span>
-        <span class="brand-name">my herbaloils</span>
+        <span class="brand-name">HERBAGLOW</span>
       </a>
 
       <nav class="nav-links" aria-label="Main Navigation">
         <a href="#catalog">Shop Oils</a>
-        <a href="#benefits">Why Us</a>
+        <a href="#about">About Us</a>
+        <a href="#policies">Policies</a>
         <button type="button" class="link-btn" id="openTrackModalBtn">Track Order</button>
       </nav>
 
@@ -37,6 +40,12 @@
           <span>Cart</span>
           <span class="cart-badge" id="cartBadge">0</span>
         </button>
+        <select id="themeSwitcher" aria-label="Select theme" style="padding:7px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-family:inherit;font-size:0.82rem;font-weight:700;cursor:pointer;">
+          <option value="emerald">Emerald</option>
+          <option value="sunset">Sunset</option>
+          <option value="lavender">Lavender</option>
+          <option value="dark">Dark</option>
+        </select>
         <a href="/account" class="btn btn-outline" style="padding:8px 14px;font-size:0.86rem;">My Account</a>
       </div>
     </div>
@@ -68,7 +77,7 @@
   </section>
 
   <!-- Trust Strip -->
-  <section class="trust-strip" id="benefits">
+  <section class="trust-strip" id="benefits" data-aos="fade-up">
     <div class="container trust-grid">
       <div class="trust-item">
         <span class="trust-icon">&#127793;</span>
@@ -118,11 +127,53 @@
         </div>
       </div>
 
-      <div class="product-grid" id="productGrid">
+      <!-- Featured Swiper Carousel -->
+      <div class="swiper featuredSwiper" data-aos="fade-up" style="margin-bottom:32px;padding-bottom:34px;">
+        <div class="swiper-wrapper" id="featuredSwiperWrapper"></div>
+        <div class="swiper-pagination"></div>
+      </div>
+
+      <div class="product-grid" id="productGrid" data-aos="fade-up">
         <!-- Populated by app.js -->
       </div>
     </div>
   </main>
+
+  <!-- About Us Section -->
+  <section id="about" data-aos="fade-up" style="padding:56px 0;background:var(--surface);border-top:1px solid var(--border);">
+    <div class="container">
+      <span class="eyebrow">Our Story</span>
+      <h2 style="font-size:2.2rem;color:var(--primary);margin-bottom:14px;">About HERBAGLOW</h2>
+      <p style="max-width:780px;color:var(--muted);font-size:0.98rem;">
+        At <strong>HERBAGLOW</strong>, we craft small-batch, 100% pure cold-pressed and Ayurvedic herbal oils
+        sourced directly from ethical farms. Every bottle is GC/MS lab-tested and free from mineral oils,
+        parabens, and synthetic fragrances—bringing authentic botanical wellness to your daily hair, skin, and
+        aromatherapy rituals.
+      </p>
+    </div>
+  </section>
+
+  <!-- Policies Section -->
+  <section id="policies" data-aos="fade-up" style="padding:48px 0 64px;border-top:1px solid var(--border);">
+    <div class="container">
+      <span class="eyebrow">Store Policies</span>
+      <h2 style="font-size:2rem;color:var(--primary);margin-bottom:22px;">Shipping, Returns &amp; Privacy</h2>
+      <div class="trust-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;">
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;">
+          <h3 style="color:var(--primary);margin-bottom:8px;">Shipping Policy</h3>
+          <p style="font-size:0.86rem;color:var(--muted);">Orders dispatch within 24 hours. Free shipping on orders over $50; flat $4.99 fee below $50.</p>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;">
+          <h3 style="color:var(--primary);margin-bottom:8px;">Return &amp; Refund Policy</h3>
+          <p style="font-size:0.86rem;color:var(--muted);">7-day hassle-free returns for unopened or damaged bottles. Refunds are processed within 5–7 business days.</p>
+        </div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;">
+          <h3 style="color:var(--primary);margin-bottom:8px;">Privacy &amp; Payments</h3>
+          <p style="font-size:0.86rem;color:var(--muted);">Your personal data is encrypted and never sold. Online payments are secured via Razorpay SSL.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <!-- Footer -->
   <footer class="site-footer">
@@ -130,13 +181,14 @@
       <div>
         <div class="brand">
           <span class="brand-leaf">&#127807;</span>
-          <span class="brand-name">my herbaloils</span>
+          <span class="brand-name">HERBAGLOW</span>
         </div>
         <p class="footer-note">Pure botanical oils crafted for hair, skin, and holistic wellness.</p>
       </div>
       <div class="footer-links">
         <a href="#catalog">Catalog</a>
-        <a href="#benefits">Why Us</a>
+        <a href="#about">About Us</a>
+        <a href="#policies">Policies</a>
       </div>
     </div>
   </footer>
@@ -166,7 +218,7 @@
     <div class="modal-card checkout-card">
       <div class="modal-header">
         <div>
-          <span class="eyebrow">my herbaloils Checkout</span>
+          <span class="eyebrow">HERBAGLOW Checkout</span>
           <h3 id="checkoutTitle">Shipping &amp; Online Payment</h3>
         </div>
         <button type="button" class="icon-close" id="closeCheckoutBtn" aria-label="Close checkout">&times;</button>
@@ -291,7 +343,7 @@
       <div id="orderConfirmation" class="confirmation-view hidden">
         <div class="success-icon">&#10003;</div>
         <h3>Order Confirmed!</h3>
-        <p>Thank you for shopping with <strong>my herbaloils</strong>.</p>
+        <p>Thank you for shopping with <strong>HERBAGLOW</strong>.</p>
         <div class="receipt-box" id="receiptDetails"></div>
         <button type="button" class="btn btn-primary" id="continueShoppingBtn">Continue Shopping</button>
       </div>
@@ -313,6 +365,8 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/aos@2.3.4/dist/aos.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/static/js/app.js"></script>
 </body>
